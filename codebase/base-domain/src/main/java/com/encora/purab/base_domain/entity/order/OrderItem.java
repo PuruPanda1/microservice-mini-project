@@ -17,15 +17,16 @@ public class OrderItem {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     Long orderItemId;
     Long orderId;
-    Long productId; // just the id
+    Long productId;
+    int productQuantity;
     double productMRP;
     double discount;
     double finalAmount;
 
-    public OrderItem(Long productId, double productMRP, double discount, double finalAmount) {
+    public OrderItem(Long productId, int productQuantity, double productMRP, double discount) {
         this.productId = productId;
         this.productMRP = productMRP;
         this.discount = discount;
-        this.finalAmount = finalAmount;
+        this.finalAmount = productQuantity * (productMRP - discount);
     }
 }

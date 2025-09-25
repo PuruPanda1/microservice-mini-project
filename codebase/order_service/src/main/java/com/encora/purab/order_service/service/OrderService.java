@@ -1,21 +1,26 @@
 package com.encora.purab.order_service.service;
 
+import com.encora.purab.base_domain.constant.ServiceUrls;
 import com.encora.purab.base_domain.dto.OrderEvent;
 import com.encora.purab.base_domain.entity.order.Order;
 import com.encora.purab.base_domain.entity.order.OrderItem;
+import com.encora.purab.base_domain.entity.product.ProductAvailabilityResponse;
 import com.encora.purab.order_service.kafka.OrderKafkaService;
 import com.encora.purab.order_service.repository.OrderRepository;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
 @Service
 public class OrderService {
-    OrderRepository orderRepository;
-    OrderItemService orderItemService;
-    OrderKafkaService orderKafkaService;
+    private OrderRepository orderRepository;
+    private OrderItemService orderItemService;
+    private OrderKafkaService orderKafkaService;
+
 
     public OrderService(OrderRepository orderRepository, OrderItemService orderItemService, OrderKafkaService orderKafkaService){
         this.orderRepository = orderRepository;
@@ -38,29 +43,27 @@ public class OrderService {
 
     public ResponseEntity<Order> createOrder(List<OrderItem> orderItems) {
 
-//        check product Quantity -- MAKE API Call
+//        redirectToPaymentGateway();
 
+        double totalAmount = getTotalAmount(orderItems);
 
+        Order currentOrder = orderRepository.save(new Order(null, totalAmount));
+        Long orderId = currentOrder.getOrderId();
 
+        orderItemService.insertManyOrderItems(orderId, orderItems);
 
+        OrderEvent orderEvent = new OrderEvent(currentOrder, "PENDING", "Order is made at " + LocalDateTime.now());
 
+        orderKafkaService.sendMessage(orderEvent);
 
-//        traverse and insert all the order with the orderId of the current order
+        return ResponseEntity.ok(currentOrder);
+    }
+
+    private static double getTotalAmount(List<OrderItem> orderItems) {
         double totalAmount = 0;
         for(OrderItem item : orderItems){
             totalAmount += item.getFinalAmount();
         }
-        Order currentOrder = orderRepository.save(new Order(null, totalAmount));
-        Long orderId = currentOrder.getOrderId();
-//        insert each order item
-        for(OrderItem item : orderItems){
-            orderItemService.insertOrderItem(orderId,item);
-        }
-
-        OrderEvent orderEvent = new OrderEvent(currentOrder, "PENDING", "Order is pending...");
-
-//        Kafka service to send message to kafka to update the product's quantity
-        orderKafkaService.sendMessage(orderEvent);
-        return ResponseEntity.ok(currentOrder);
+        return totalAmount;
     }
 }
