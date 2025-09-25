@@ -1,0 +1,5 @@
+Micro services work -- use kafka for the task
+1. Send the product quantity of the order made --> Update the product quantity in the products table
+2. Oauth on API Gateway
+
+// Attach the order with orderItem and orderItem will have productid instead of product directly
